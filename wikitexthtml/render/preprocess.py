@@ -6,7 +6,10 @@ from pygments.util import ClassNotFound
 from pygments.lexers import guess_lexer, get_lexer_by_name
 from pygments.formatters import HtmlFormatter
 
-from . import bold_and_italic
+from . import (
+    bold_and_italic,
+    nesting,
+)
 from .config import VALID_TAGS
 from .number import parse_number
 from ..prototype import WikiTextHtml
@@ -48,7 +51,7 @@ def begin(instance: WikiTextHtml, body: str, is_transcluding: bool = False) -> s
     # with any other tag.
     for match in reversed(list(NOWIKI_PATTERN.finditer(body))):
         content = match[1]
-        content = _html_escape(content)
+        content = nesting.escape_deep(instance, _html_escape(content))
 
         index = instance.store_snippet(content)
         start, end = match.span()
@@ -59,7 +62,7 @@ def begin(instance: WikiTextHtml, body: str, is_transcluding: bool = False) -> s
     # <pre> block has its <nowiki> tags removed.
     for match in reversed(list(PRE_PATTERN.finditer(body))):
         content = match[1]
-        content = _html_escape(content)
+        content = nesting.escape_deep(instance, _html_escape(content))
 
         index = instance.store_snippet(f"<pre>{content}</pre>")
         start, end = match.span()
@@ -128,7 +131,7 @@ def highlight_syntax(instance: WikiTextHtml, body: str) -> str:
             # At this point, fall back to unformatted <pre> blocks.
             content = "<pre>{}</pre>".format(_html_escape(content))
 
-        index = instance.store_snippet(content)
+        index = instance.store_snippet(nesting.escape_deep(instance, content))
         start, end = match.span()
 
         # Re-insert formatted block.

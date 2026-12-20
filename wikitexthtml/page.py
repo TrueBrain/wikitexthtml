@@ -14,6 +14,7 @@ from .render import (
     bold_and_italic,
     external_link,
     list_,
+    nesting,
     parameter,
     parser_function,
     postprocess,
@@ -27,12 +28,15 @@ from .render import (
 
 
 class Page(WikiTextHtml):
-    # Limits on how much a page can expand to; override them in a subclass if
-    # needed. Without these, a tiny page can expand to an endless amount of text.
+    # Limits on how much a page can expand to, and how deep it can be nested;
+    # override them in a subclass if needed. Without these, a tiny page can
+    # expand to an endless amount of text, or take very long to render.
     template_depth_limit = 100
     template_count_limit = 5000
     substitution_count_limit = 50000
     expansion_size_limit = 5 * 1024 * 1024  # In characters.
+    nesting_depth_limit = 50
+    list_depth_limit = 100
 
     def __init__(self, page: str) -> None:
         self._page = page
@@ -52,6 +56,7 @@ class Page(WikiTextHtml):
         self._expansion_halted = False
         self._snippet_size = 0
         self._snippet_halted = False
+        self._limit_errors = set()  # type: Set[str]
 
     def prepare(self, body, enable_syntax_highlight=False) -> wikitextparser.WikiText:
         self._reset_limits()
@@ -62,6 +67,7 @@ class Page(WikiTextHtml):
             body = preprocess.replace_syntax_highlight_with_pre(self, body)
 
         body = preprocess.begin(self, body)
+        body = nesting.replace(self, body)
         body = preprocess.pre_block(self, body)
         body = preprocess.hr_line(self, body)
 
@@ -74,7 +80,8 @@ class Page(WikiTextHtml):
         template.replace(self, wtp)
         assert len(self._template_path) == 0
 
-        return wikitextparser.parse(wtp.string)
+        # Templates can each contain a part of something that is nested.
+        return wikitextparser.parse(nesting.replace(self, wtp.string))
 
     def render_page(self, wtp: wikitextparser.WikiText) -> str:
         tag.call_hooks(self, wtp)
@@ -111,7 +118,8 @@ class Page(WikiTextHtml):
 
         # Reload the parser; if the page was a single snippet that is now
         # empty, wikitextparser considers the whole document as removed.
-        wtp = wikitextparser.parse(wtp.string)
+        # Together, the snippets can contain something that is nested too deep.
+        wtp = wikitextparser.parse(nesting.escape_deep(self, wtp.string))
 
         section.replace(self, wtp)
 
@@ -235,6 +243,12 @@ class Page(WikiTextHtml):
         self._expansion_halted = True
         self.add_error(f"Page expands to more than {reason}; the remaining templates are not expanded.")
         raise ExpansionLimitReached
+
+    def add_limit_error(self, limit: str, error: str):
+        """Add an error about reaching a limit, but only the first time."""
+        if limit not in self._limit_errors:
+            self._limit_errors.add(limit)
+            self.add_error(error)
 
     def add_error(self, error: str):
         self._errors.append(self.resolve_snippets(error))

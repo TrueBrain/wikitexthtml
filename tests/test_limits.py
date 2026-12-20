@@ -1,4 +1,8 @@
+import html
 import pytest
+import re
+
+from typing import Optional
 
 from wikitexthtml import Page
 
@@ -13,6 +17,24 @@ def render(body, templates, **limits):
 
         def template_exists(self, template: str) -> bool:
             return template in templates
+
+        def page_exists(self, page: str) -> bool:
+            return True
+
+        def file_exists(self, file: str) -> bool:
+            return True
+
+        def clean_url(self, url: str) -> str:
+            return url
+
+        def clean_title(self, title: str) -> str:
+            return title
+
+        def file_get_link(self, url: str) -> str:
+            return url
+
+        def file_get_img(self, url: str, thumb: Optional[int] = None) -> str:
+            return url
 
     for name, value in limits.items():
         assert hasattr(Page, name)
@@ -97,4 +119,104 @@ def test_snippet_limit(body, html):
 def test_limits_are_per_render():
     page = render("{{A}}", {"A": "x"}, template_count_limit=1)
     assert page.render().html == "<p>x</p>"
+    assert page.errors == []
+
+
+NESTING_ERROR = (
+    "Page has templates, parameters, or links that are nested more than {} levels deep; those are shown as text."
+)
+LIST_ERROR = "Page has lists that are nested more than {} levels deep; the remaining list markers are shown as text."
+
+
+def test_nesting_depth_limit_boundary():
+    body = "{{#if:1|{{#if:1|x}}}}"
+    page = render(body, {}, nesting_depth_limit=2)
+    assert page.html == "<p>x</p>"
+    assert page.errors == []
+
+    page = render(body, {}, nesting_depth_limit=1)
+    assert html.unescape(page.html) == "<p>{{#if:1|x}}</p>"
+    assert page.errors == [NESTING_ERROR.format(1)]
+
+
+@pytest.mark.parametrize(
+    "opening, closing",
+    [
+        ("{{A|", "}}"),
+        ("{{#if:1|", "}}"),
+        ("{{{a|", "}}}"),
+        ("[[File:a.png|thumb|", "]]"),
+        ("{{A|[[a|", "]]}}"),
+        # Here the first closing bracket doesn't count.
+        ("{{A|[[a|}}]]", "}}"),
+        ("{{A|<ref>}}</ref>", "}}"),
+        ("[[File:a.png|<b ]]>", "]]"),
+        # The templates result in something that is nested.
+        ("{{OPEN}}", "{{CLOSE}}"),
+    ],
+)
+def test_nesting_depth_limit(opening, closing):
+    page = render(opening * 300 + "x" + closing * 300, {"A": "{{{1}}}", "OPEN": "{{#if:1|", "CLOSE": "}}"})
+    assert page.errors.count(NESTING_ERROR.format(50)) == 1
+
+
+def test_nesting_depth_limit_in_template():
+    templates = {"A": "{{B|{{B|{{{1}}}}}}}", "B": "{{{1}}}"}
+
+    page = render("{{A|{{B|x}}}}", templates, nesting_depth_limit=3)
+    assert page.html == "<p>x</p>"
+    assert page.errors == []
+
+    # Neither the page nor the template reach the limit, but together they do.
+    page = render("{{A|{{B|{{B|x}}}}}}", templates, nesting_depth_limit=3)
+    assert html.unescape(page.html) == "<p>{{B|x}}</p>"
+    assert page.errors == [NESTING_ERROR.format(3)]
+
+
+def test_nesting_depth_limit_ignores_siblings():
+    page = render("{{A|[[a]]}} <ref name=a />{{#if:1|<ref name=a />}} " * 200, {"A": "{{{1}}}"})
+    assert page.errors == []
+
+
+def test_nesting_depth_limit_keeps_snippets():
+    page = render("{{#if:1|{{#if:1|<nowiki>{{b}}</nowiki>}}}}", {}, nesting_depth_limit=1)
+    assert html.unescape(page.html) == "<p>{{#if:1|{{b}}}}</p>"
+    assert page.errors == [NESTING_ERROR.format(1)]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "<nowiki>" + "{{#if:1|" * 300 + "x" + "}}" * 300 + "</nowiki>",
+        "<pre>" + "{{#if:1|" * 300 + "x" + "}}" * 300 + "</pre>",
+        "<nowiki>{{#if:1|</nowiki>" * 300 + "x" + "<nowiki>}}</nowiki>" * 300,
+    ],
+    ids=["nowiki", "pre", "separate"],
+)
+def test_nested_text_in_snippet_is_not_an_error(body):
+    page = render(body, {})
+    assert "{{#if:1|" * 300 + "x" + "}}" * 300 in html.unescape(page.html)
+    assert page.errors == []
+
+
+@pytest.mark.parametrize("marker", ["*", "#", ":", ";"])
+def test_list_depth_limit(marker):
+    page = render(marker * 100 + " x", {})
+    assert len(re.findall("<(?:li|dd|dt)>", page.html)) == 100
+    assert page.errors == []
+
+    page = render(marker * 2000 + " x\n" + marker * 2000 + " y", {})
+    assert len(re.findall("<(?:li|dd|dt)>", page.html)) == 101
+    assert marker * 1900 + " x" in page.html
+    assert page.errors == [LIST_ERROR.format(100)]
+
+
+def test_image_title_has_no_html():
+    page = render("[[File:a.png|see [[b]] <nowiki><i></nowiki> 1 < 2]]", {})
+    assert 'title="see b &lt;i&gt; 1 &lt; 2"' in page.html
+
+
+def test_nested_images_do_not_grow_exponentially():
+    page = render("[[File:a.png|" * 40 + "x" + "]]" * 40, {})
+    assert len(page.html) < 10000
     assert page.errors == []
