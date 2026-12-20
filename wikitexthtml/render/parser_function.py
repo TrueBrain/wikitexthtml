@@ -13,7 +13,6 @@ from .parser_functions import (
 )
 from ..prototype import WikiTextHtml
 
-
 PARSER_FUNCTIONS = {
     "#expr": expr.expr,
     "#if": if_.if_,

@@ -3,7 +3,6 @@ import wikitextparser
 from .tags import gallery
 from ..prototype import WikiTextHtml
 
-
 TAG_HOOKS = {
     "gallery": gallery.hook,
 }
