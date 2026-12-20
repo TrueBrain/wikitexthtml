@@ -24,7 +24,9 @@ def uc(instance: WikiTextHtml, parser_function: wikitextparser.ParserFunction):
         )
         return
 
-    value = get_argument(parser_function, 0).upper()
+    # Don't change the case of snippet markers, as they won't be recognized after.
+    parts = instance.split_snippets(get_argument(parser_function, 0))
+    value = "".join(part if i % 2 else part.upper() for i, part in enumerate(parts))
     parser_function.string = value
 
 

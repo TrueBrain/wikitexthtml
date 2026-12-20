@@ -1,3 +1,5 @@
+import html
+import re
 import secrets
 import wikitextparser
 
@@ -37,6 +39,7 @@ class Page(WikiTextHtml):
         self._snippet = []  # type: List[str]
         # Random, so the content of a page can never contain a valid marker.
         self._snippet_name = f"__snippet_{secrets.token_hex(16)}"
+        self._snippet_pattern = re.compile(r"(\{\{" + self._snippet_name + r"\|\w+\|\d+\|\w+\}\})")
         self._templates = set()  # type: Set[str]
         self._errors = []  # type: List[str]
         self._template_path = []  # type: List[str]
@@ -124,6 +127,52 @@ class Page(WikiTextHtml):
         self._snippet.append(snippet)
         return len(self._snippet) - 1
 
+    def split_snippets(self, text: str) -> List[str]:
+        """Split text in parts, where every odd part is a snippet marker."""
+        return self._snippet_pattern.split(text)
+
+    def split_options(self, text: str) -> List[str]:
+        """Split text on |, except for those that are part of a snippet marker."""
+        options = [""]
+        for i, part in enumerate(self.split_snippets(text)):
+            if i % 2:
+                options[-1] += part
+            else:
+                first, *others = part.split("|")
+                options[-1] += first
+                options.extend(others)
+        return options
+
+    def has_snippet(self, text: str) -> bool:
+        return self._snippet_pattern.search(text) is not None
+
+    def resolve_snippets(self, text: str) -> str:
+        """
+        Replace the snippet markers in text with the HTML they stand for.
+
+        Only use this to look at the content. What goes back in the page should
+        use the marker, as otherwise the content is processed as wikitext.
+        """
+
+        def resolve(match):
+            snippet = self._snippet[int(match[0].split("|")[2])]
+            if not self._charge_snippet(len(snippet)):
+                return ""
+            return self.resolve_snippets(snippet)
+
+        return self._snippet_pattern.sub(resolve, text)
+
+    def resolve_snippets_as_text(self, text: str) -> str:
+        """Similar to resolve_snippets(), but with the content of the snippets as plain text."""
+        return "".join(
+            html.unescape(self.resolve_snippets(part)) if i % 2 else part
+            for i, part in enumerate(self.split_snippets(text))
+        )
+
+    def protect(self, content: str) -> str:
+        """Store content as snippet, so it is not processed as wikitext; returns the marker."""
+        return "{{" + f"{self._snippet_name}|post|{self.store_snippet(content)}|text" + "}}"
+
     def _replace_snippets(self, wikitext: wikitextparser.WikiText, stage: str):
         for template_ in reversed(wikitext.templates):
             if template_.name != self._snippet_name:
@@ -188,7 +237,7 @@ class Page(WikiTextHtml):
         raise ExpansionLimitReached
 
     def add_error(self, error: str):
-        self._errors.append(error)
+        self._errors.append(self.resolve_snippets(error))
 
     @property
     def html(self):

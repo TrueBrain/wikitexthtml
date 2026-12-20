@@ -13,6 +13,12 @@ from ...prototype import WikiTextHtml
 
 
 def replace(instance: WikiTextHtml, wikilink: wikitextparser.WikiLink):
+    has_snippet = instance.has_snippet(wikilink.string)
+
+    def attribute(value: str) -> str:
+        value = html.escape(html.unescape(instance.resolve_snippets(value)))
+        return instance.protect(value) if has_snippet else value
+
     is_image = False
 
     if wikilink.title.lower().startswith("file:"):
@@ -21,7 +27,7 @@ def replace(instance: WikiTextHtml, wikilink: wikitextparser.WikiLink):
     else:
         raise NotImplementedError(f"Unknown wikilink file {wikilink.title}")
 
-    url = filename.strip()
+    url = instance.resolve_snippets_as_text(filename).strip()
 
     try:
         if not instance.file_exists(url):
@@ -52,7 +58,7 @@ def replace(instance: WikiTextHtml, wikilink: wikitextparser.WikiLink):
 
     if wikilink.text:
         # If there is any text, they are parameters divided by |
-        raw_options = wikilink.text.split("|")
+        raw_options = instance.split_options(wikilink.text)
 
         for raw_option in raw_options:
             option = raw_option.lower().strip()
@@ -112,7 +118,7 @@ def replace(instance: WikiTextHtml, wikilink: wikitextparser.WikiLink):
                     else:
                         options["width"] = parse_number(width)
             elif option.startswith("link="):
-                options["link"] = option[5:]
+                options["link"] = instance.resolve_snippets_as_text(option[5:])
                 options["title"] = option[5:]
 
                 if options["link"].startswith(":"):
@@ -151,9 +157,9 @@ def replace(instance: WikiTextHtml, wikilink: wikitextparser.WikiLink):
         extra_a += ' class="image"'
 
     if frameless:
-        extra_a += f' title="{html.escape(html.unescape(title))}"'
+        extra_a += f' title="{attribute(title)}"'
     elif is_image and not thumb:
-        extra_a += f' title="{html.escape(html.unescape(title))}"'
+        extra_a += f' title="{attribute(title)}"'
         if not options["alt"]:
             options["alt"] = title
 
@@ -172,7 +178,7 @@ def replace(instance: WikiTextHtml, wikilink: wikitextparser.WikiLink):
         options["horizontal"] = "right"
 
     if options["alt"]:
-        extra_img += f' alt="{html.escape(html.unescape(options["alt"]))}"'
+        extra_img += f' alt="{attribute(options["alt"])}"'
 
     if file_not_found:
         href = urllib.parse.quote(instance.file_get_link(url))
@@ -192,6 +198,9 @@ def replace(instance: WikiTextHtml, wikilink: wikitextparser.WikiLink):
             content = title
 
         if options["link"].startswith(("http://", "https://")):
+            if has_snippet:
+                # This is processed as wikitext, so encode what has a meaning there.
+                options["link"] = urllib.parse.quote(options["link"], safe="%/:=&?~#+!$,;@()*")
             content = f'[{options["link"]} {content}]'
         elif options["link"]:
             href = urllib.parse.quote(options["link"])

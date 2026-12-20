@@ -7,7 +7,9 @@ from ...prototype import WikiTextHtml
 
 
 def replace(instance: WikiTextHtml, wikilink: wikitextparser.WikiLink):
-    url = wikilink.title.strip()
+    has_snippet = instance.has_snippet(wikilink.target)
+
+    url = instance.resolve_snippets_as_text(wikilink.title).strip()
 
     text = ""
     # Always run clean_title() on the URL, as it detects URLs that are invalid
@@ -20,13 +22,17 @@ def replace(instance: WikiTextHtml, wikilink: wikitextparser.WikiLink):
             instance.add_error(f'{e.args[0][:-1]} (wikilink "{wikilink.string}").')
             return
         text = html.escape(text)
+        if has_snippet:
+            text = instance.protect(text)
 
     if wikilink.text:
         text = wikilink.text.strip()
     elif wikilink.fragment:
         text += f"#{wikilink.fragment}"
 
-    title = html.escape(html.unescape(wikilink.target))
+    title = html.escape(html.unescape(instance.resolve_snippets(wikilink.target)))
+    if has_snippet:
+        title = instance.protect(title)
 
     if url == instance._page and not wikilink.fragment:
         wikilink.string = f'<strong class="selflink">{text}</strong>'
@@ -40,7 +46,10 @@ def replace(instance: WikiTextHtml, wikilink: wikitextparser.WikiLink):
 
     hash = ""
     if wikilink.fragment:
-        hash = f"#{html.escape(html.unescape(wikilink.fragment))}"
+        hash = html.escape(html.unescape(instance.resolve_snippets(wikilink.fragment)))
+        if instance.has_snippet(wikilink.fragment):
+            hash = instance.protect(hash)
+        hash = f"#{hash}"
 
     url = instance.clean_url(url)
 

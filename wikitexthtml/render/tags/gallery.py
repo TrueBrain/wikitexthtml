@@ -50,11 +50,12 @@ def hook(instance: WikiTextHtml, tag: wikitextparser.Tag):
         if not item:
             continue
 
-        image, _, title = item.partition("|")
+        image, *title = instance.split_options(item)
+        title = "|".join(title)
         if not image.lower().startswith("file:"):
             instance.add_error(f'Gallery entry "{image}" is not a valid gallery entry.')
             continue
-        image = image[5:]
+        image = instance.resolve_snippets_as_text(image[5:])
 
         url = instance.file_get_link(image)
         url = urllib.parse.quote(url)

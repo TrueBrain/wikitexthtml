@@ -72,7 +72,9 @@ def toc(instance: WikiTextHtml, wikitext: wikitextparser.WikiText) -> str:
         if not section or not section.title:
             continue
 
-        slug = _slugify(section.title)
+        # Snippets are replaced before the headings are rendered, so do the same
+        # here to get the same slug.
+        slug = _slugify(instance.resolve_snippets(section.title))
         slugs[slug] += 1
         if slugs[slug] != 1:
             slug += f"_{slugs[slug]}"
