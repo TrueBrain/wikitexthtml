@@ -57,7 +57,7 @@ class HTMLParser(ChainHTMLParser):
         declarations = []
         for declaration in style.split(";"):
             if declaration.strip() and not _is_safe_css(declaration):
-                self._add_error(f'Style "{html.escape(declaration.strip())}" on tag "{tag}" is not allowed.')
+                self._add_error(f'Style "{declaration.strip()}" on tag "{tag}" is not allowed.')
             else:
                 declarations.append(declaration)
         return ";".join(declarations)
@@ -97,12 +97,12 @@ class HTMLParser(ChainHTMLParser):
 
         for key, value in attrs.items():
             if key not in GLOBAL_ATTRIBUTES and key not in TAG_ATTRIBUTES.get(tag, ()):
-                self._add_error(f'Attribute "{html.escape(key)}" on tag "{tag}" is not allowed.')
+                self._add_error(f'Attribute "{key}" on tag "{tag}" is not allowed.')
                 continue
 
             if value is not None:
                 if key in URL_SCHEMES and not _is_safe_url(key, value):
-                    self._add_error(f'URL "{html.escape(value)}" on tag "{tag}" is not allowed.')
+                    self._add_error(f'URL "{value}" on tag "{tag}" is not allowed.')
                     continue
                 if key == "style":
                     value = self._clean_style(tag, value)

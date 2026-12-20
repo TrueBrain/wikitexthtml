@@ -151,7 +151,22 @@ def test_entity_not_double_escaped():
     assert 'href="/Page#a&amp;b" title="Page#a&amp;b"' in PageTest("[[Page#a&amp;b|x]]").render().html
 
 
-def test_error_reported_once_and_escaped():
-    page = PageTest("<b x<i=1>x</b><b <i=1 y&z=1>x</b><b y&z=1>x</b>").render()
-    assert len(page.errors) == len(set(page.errors))
-    assert not any("<" in error for error in page.errors)
+def test_error_reported_once():
+    page = PageTest("<b x=1>x</b><b x=1 y=1>x</b><b y=1>x</b>").render()
+    assert page.errors == [
+        'Attribute "x" on tag "b" is not allowed.',
+        'Attribute "y" on tag "b" is not allowed.',
+    ]
+
+
+@pytest.mark.parametrize(
+    "body, expected",
+    [
+        ("<b y&z=1>x</b>", 'Attribute "y&z" on tag "b" is not allowed.'),
+        ('<a href="x:a&lt;b&amp;c">x</a>', 'URL "x:a<b&c" on tag "a" is not allowed.'),
+        ("<b style=\"x: 'a' & 'b'\">x</b>", "Style \"x: 'a' & 'b'\" on tag \"b\" is not allowed."),
+    ],
+)
+def test_error_is_plain_text(body, expected):
+    # Like all other errors; it is up to the application to escape them.
+    assert PageTest(body).render().errors == [expected]
