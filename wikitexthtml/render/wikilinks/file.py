@@ -1,4 +1,5 @@
 import html
+import re
 import urllib.parse
 import wikitextparser
 
@@ -11,12 +12,18 @@ from ..number import parse_number
 from ...exceptions import InvalidWikiLink
 from ...prototype import WikiTextHtml
 
+TAG_PATTERN = re.compile(r"</?[a-z][^<>]*>", re.IGNORECASE)
+
 
 def replace(instance: WikiTextHtml, wikilink: wikitextparser.WikiLink):
     has_snippet = instance.has_snippet(wikilink.string)
 
     def attribute(value: str) -> str:
-        value = html.escape(html.unescape(instance.resolve_snippets(value)))
+        # HTML has no meaning in an attribute. And with images nested in the
+        # title of images, the text would double in size for every level.
+        value = TAG_PATTERN.sub("", value)
+        value = TAG_PATTERN.sub("", instance.resolve_snippets(value))
+        value = html.escape(html.unescape(value))
         return instance.protect(value) if has_snippet else value
 
     is_image = False

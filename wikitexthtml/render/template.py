@@ -1,6 +1,7 @@
 import wikitextparser
 
 from . import (
+    nesting,
     preprocess,
     parameter,
     parser_function,
@@ -49,14 +50,19 @@ def _render_template(instance: WikiTextHtml, template: wikitextparser.Template):
         instance.charge_expansion(size=len(body))
         body = preprocess.begin(instance, body, is_transcluding=True)
         body = preprocess.hr_line(instance, body)
+        body = nesting.replace(instance, body)
 
         wtp = wikitextparser.parse(body)
 
         parameter.replace(instance, wtp, template.arguments)
+        # The arguments make it nested deeper than the template itself.
+        body = nesting.replace(instance, wtp.string)
+        if body != wtp.string:
+            wtp = wikitextparser.parse(body)
         parser_function.replace(instance, wtp)
         replace(instance, wtp)
 
-        template.string = wtp.string
+        template.string = nesting.replace(instance, wtp.string)
     except ExpansionLimitReached:
         # Leave this template as-is; the error is already added.
         pass

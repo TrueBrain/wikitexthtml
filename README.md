@@ -56,10 +56,13 @@ They can be changed by overriding these class attributes:
 | `template_count_limit` | 5000 | How many templates a page can expand. |
 | `substitution_count_limit` | 50000 | How many template parameters (`{{{1}}}`) a page can fill in. |
 | `expansion_size_limit` | 5242880 | How many characters can be processed while expanding templates. Text passed through several templates counts each time. Tables, tags, and preformatted blocks have their own budget of the same size. |
+| `nesting_depth_limit` | 50 | How deep templates, parameters, and links can be nested in each other in the text. Brackets that are not closed can count too. |
+| `list_depth_limit` | 100 | How deep lists can be nested. |
 
 When a limit is reached, `render()` doesn't raise an exception.
 Instead, an entry is added to `errors`, and the remaining templates are shown as `{{name}}`.
 Tables, tags, and preformatted blocks that do not fit are removed.
+What is nested too deep is shown as text.
 
 These limits do not guarantee a maximum render time; for untrusted pages, also run `render()` with a timeout.
 
