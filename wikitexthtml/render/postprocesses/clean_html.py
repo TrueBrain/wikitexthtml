@@ -26,7 +26,7 @@ class HTMLParser(ChainHTMLParser):
                     if key == "nowrap":
                         value = key
                     else:
-                        value = attrs[key].strip()
+                        value = (attrs[key] or "").strip()
 
                     if key == "clear" and value == "all":
                         value = "both"
@@ -34,11 +34,12 @@ class HTMLParser(ChainHTMLParser):
                     if key in ("height", "width") and value.isnumeric():
                         value = f"{value}px"
 
-                    style += f"{replace_key}: {value}; "
+                    if value:
+                        style += f"{replace_key}: {value}; "
                     del attrs[key]
 
             if style:
-                attrs["style"] = f"{style}{attrs.get('style', '').strip()}"
+                attrs["style"] = f"{style}{(attrs.get('style') or '').strip()}"
 
         for key, value in attrs.items():
             if value is None:
