@@ -37,7 +37,7 @@ def lcfirst(instance: WikiTextHtml, parser_function: wikitextparser.ParserFuncti
         return
 
     value = get_argument(parser_function, 0)
-    parser_function.string = value[0].lower() + value[1:]
+    parser_function.string = value[:1].lower() + value[1:]
 
 
 def ucfirst(instance: WikiTextHtml, parser_function: wikitextparser.ParserFunction):
@@ -49,4 +49,4 @@ def ucfirst(instance: WikiTextHtml, parser_function: wikitextparser.ParserFuncti
         return
 
     value = get_argument(parser_function, 0)
-    parser_function.string = value[0].upper() + value[1:]
+    parser_function.string = value[:1].upper() + value[1:]
