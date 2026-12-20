@@ -151,9 +151,9 @@ def replace(instance: WikiTextHtml, wikilink: wikitextparser.WikiLink):
         extra_a += ' class="image"'
 
     if frameless:
-        extra_a += f' title="{html.escape(title)}"'
+        extra_a += f' title="{html.escape(html.unescape(title))}"'
     elif is_image and not thumb:
-        extra_a += f' title="{html.escape(title)}"'
+        extra_a += f' title="{html.escape(html.unescape(title))}"'
         if not options["alt"]:
             options["alt"] = title
 
@@ -172,7 +172,7 @@ def replace(instance: WikiTextHtml, wikilink: wikitextparser.WikiLink):
         options["horizontal"] = "right"
 
     if options["alt"]:
-        extra_img += f' alt="{html.escape(options["alt"])}"'
+        extra_img += f' alt="{html.escape(html.unescape(options["alt"]))}"'
 
     if file_not_found:
         href = urllib.parse.quote(instance.file_get_link(url))

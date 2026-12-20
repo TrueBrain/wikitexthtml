@@ -1,0 +1,157 @@
+import pytest
+
+from wikitexthtml import Page
+
+
+class PageTest(Page):
+    def __init__(self, body: str) -> None:
+        super().__init__("Test")
+        self.body = body
+
+    def page_load(self, page: str) -> str:
+        return self.body
+
+    def page_exists(self, page: str) -> bool:
+        return True
+
+    def file_exists(self, file: str) -> bool:
+        return True
+
+    def clean_url(self, url: str) -> str:
+        return url
+
+    def clean_title(self, title: str) -> str:
+        return title
+
+    def file_get_link(self, url: str) -> str:
+        return f"/File/{url}"
+
+    def file_get_img(self, url: str, thumb: int = None) -> str:
+        return f"/uploads/{url}"
+
+
+@pytest.mark.parametrize(
+    "body, expected",
+    [
+        ("<img src=x onerror=alert(1)>", '<img src="x">'),
+        ("<IMG SRC=x OnError=alert(1)>", '<img src="x">'),
+        ('<b data-x="1" onclick="alert(1)">x</b>', "<b>x</b>"),
+        ('{|\n|+ onclick="alert(1)" | x\n|}', "<caption> x\n</caption>"),
+        ('<div href="/x">x</div>', "<div><p>x</p></div>"),
+    ],
+)
+def test_attribute_not_allowed(body, expected):
+    page = PageTest(body).render()
+    assert expected in page.html
+    assert page.errors
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "javascript:alert(1)",
+        "JavaScript:alert(1)",
+        " javascript:alert(1)",
+        "jav&#x09;ascript:alert(1)",
+        "java&Tab;script:alert(1)",
+        "&#1;javascript:alert(1)",
+        "javascript&colon;alert(1)",
+        "vbscript:alert(1)",
+        "data:text/html,x",
+    ],
+)
+def test_url_not_allowed(url):
+    page = PageTest(f'<a href="{url}">x</a>').render()
+    assert page.html == "<a>x</a>"
+    assert len(page.errors) == 1
+
+
+def test_url_double_encoded():
+    # Decoding this once does not give a scheme, but decoding it twice does.
+    page = PageTest('<a href="javascript&amp;colon;alert(1)">x</a>').render()
+    assert page.html == '<a href="javascript&amp;colon;alert(1)">x</a>'
+
+
+@pytest.mark.parametrize("url", ["/?a=1&amp;b=2", "//example.com/", "/en/Page", "#a:b"])
+def test_url_allowed(url):
+    page = PageTest(f'<a href="{url}">x</a>').render()
+    assert page.html == f'<a href="{url}">x</a>'
+    assert page.errors == []
+
+
+@pytest.mark.parametrize("url", ["https://example.com/?a=1&amp;b=2", "irc://example.com/x", "mailto:a@example.com"])
+def test_external_link_allowed(url):
+    page = PageTest(f"[{url} x]").render()
+    assert f'href="{url}"' in page.html
+    assert page.errors == []
+
+
+@pytest.mark.parametrize(
+    "style",
+    [
+        "position: fixed",
+        "position: sticky !important",
+        "POSITION : FIXED",
+        "position: fi\\78 ed",
+        "position: /**/fixed",
+        "background: url(//example.com/x)",
+        "background: URL (x)",
+        "background-image: linear-gradient(red, blue), url(x)",
+        "background: u\\72l(x)",
+        "background: image-set('x' 1x)",
+        "width: expression(alert(1))",
+        "-moz-binding: none",
+        "-moz-border-radius: 1px",
+        "behavior: none",
+        "--x: 1",
+        "color: red{position:fixed}",
+        "yiyle",
+    ],
+)
+def test_style_not_allowed(style):
+    page = PageTest(f'<b style="color: red; {style}; width: 1px">x</b>').render()
+    assert page.html == '<b style="color: red; width: 1px">x</b>'
+    assert len(page.errors) == 1
+
+
+def test_legacy_attribute_allowed():
+    page = PageTest('<div align="center">x</div>').render()
+    assert page.html == '<div align="center"><p>x</p></div>'
+    assert page.errors == []
+
+
+def test_style_from_attribute():
+    page = PageTest('{|\n| width="1px; position: fixed" | x\n|}').render()
+    assert '<td style="width: 1px;">' in page.html
+
+
+@pytest.mark.parametrize(
+    "style",
+    [
+        "position: absolute; top: 0;",
+        "color: rgb(1, 2, 3)",
+        "background: linear-gradient(red, blue)",
+        "width: calc(100% - 1px)",
+    ],
+)
+def test_style_allowed(style):
+    page = PageTest(f'<b style="{style}">x</b>').render()
+    assert page.html == f'<b style="{style}">x</b>'
+    assert page.errors == []
+
+
+def test_wikilink_fragment():
+    page = PageTest('[[Page#x" onmouseover="alert(1)|x]]').render()
+    title = "x&quot; onmouseover=&quot;alert(1)"
+    assert page.html == f'<a href="/Page#{title}" title="Page#{title}">x</a>'
+
+
+def test_entity_not_double_escaped():
+    assert 'title="a&amp;b"' in PageTest("[[File:a.png|a&amp;b]]").render().html
+    assert 'href="/Page#a&amp;b" title="Page#a&amp;b"' in PageTest("[[Page#a&amp;b|x]]").render().html
+
+
+def test_error_reported_once_and_escaped():
+    page = PageTest("<b x<i=1>x</b><b <i=1 y&z=1>x</b><b y&z=1>x</b>").render()
+    assert len(page.errors) == len(set(page.errors))
+    assert not any("<" in error for error in page.errors)

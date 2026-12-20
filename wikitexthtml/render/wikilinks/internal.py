@@ -26,7 +26,7 @@ def replace(instance: WikiTextHtml, wikilink: wikitextparser.WikiLink):
     elif wikilink.fragment:
         text += f"#{wikilink.fragment}"
 
-    title = html.escape(wikilink.target)
+    title = html.escape(html.unescape(wikilink.target))
 
     if url == instance._page and not wikilink.fragment:
         wikilink.string = f'<strong class="selflink">{text}</strong>'
@@ -40,8 +40,7 @@ def replace(instance: WikiTextHtml, wikilink: wikitextparser.WikiLink):
 
     hash = ""
     if wikilink.fragment:
-        hash = wikilink.fragment
-        hash = f"#{hash}"
+        hash = f"#{html.escape(html.unescape(wikilink.fragment))}"
 
     url = instance.clean_url(url)
 
