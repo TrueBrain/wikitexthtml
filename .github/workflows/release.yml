@@ -14,11 +14,6 @@ jobs:
       with:
         fetch-depth: 0
 
-    - name: Checkout tags
-      uses: openttd/actions/checkout@93940fb4a78032aa14d4414b25f62158ca25c1c8 # v3.0.1
-      with:
-        with-tags: true
-
     - name: Set up Python
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
@@ -32,10 +27,6 @@ jobs:
     - name: Build
       run: |
         python setup.py sdist bdist_wheel
-        version=$(python setup.py --version)
-        echo "::set-output name=archive::"wikitexthtml-${version}.tar.gz""
-        echo "::set-output name=wheel::"wikitexthtml-${version}-py3-none-any.whl""
-      id: build
 
     - name: Publish to PyPi
       env:
@@ -43,22 +34,9 @@ jobs:
       run: |
         twine upload --username __token__ dist/*.whl dist/*.tar.gz
 
-    - name: Publish Source to GitHub releases
-      uses: actions/upload-release-asset@e8f9f06c4b078e705bd2ea027f0926603fc9b4d5 # v1.0.2
+    - name: Publish to GitHub releases
       env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      with:
-        upload_url: ${{ github.event.release.upload_url }}
-        asset_path: ./dist/${{ steps.build.outputs.archive }}
-        asset_name: ${{ steps.build.outputs.archive }}
-        asset_content_type: application/gzip
-
-    - name: Publish Wheel to GitHub releases
-      uses: actions/upload-release-asset@e8f9f06c4b078e705bd2ea027f0926603fc9b4d5 # v1.0.2
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      with:
-        upload_url: ${{ github.event.release.upload_url }}
-        asset_path: ./dist/${{ steps.build.outputs.wheel }}
-        asset_name: ${{ steps.build.outputs.wheel }}
-        asset_content_type: application/octet-stream
+        GH_TOKEN: ${{ github.token }}
+        TAG: ${{ github.event.release.tag_name }}
+      run: |
+        gh release upload "${TAG}" dist/*.whl dist/*.tar.gz
