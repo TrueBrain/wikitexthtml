@@ -61,22 +61,44 @@ jobs:
         pip install black
         black -l 120 --check tests wikitexthtml
 
-  pytest:
-    name: pytest
+  pytest_versions:
+    name: pytest (${{ matrix.python-version }})
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.10', '3.11', '3.12', '3.13', '3.14', '3.15']
     runs-on: ubuntu-latest
     steps:
     - name: Checkout
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-    - name: Set up Python 3.10
+    - name: Set up Python ${{ matrix.python-version }}
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
-        python-version: '3.10'
+        python-version: ${{ matrix.python-version }}
     - name: Install dependencies
       run: python -m pip install -e .
     - name: Install pytest
       run: python -m pip install pytest
     - name: Run pytest
       run: pytest
+
+  # Branch protection requires a check named "pytest"; this way it doesn't
+  # need changing every time the list of Python versions does.
+  pytest:
+    name: pytest
+    needs:
+    - pytest_versions
+
+    # Without this, a failure skips this job, and GitHub sees that as a pass.
+    if: always()
+
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Check if all versions passed
+      env:
+        RESULT: ${{ needs.pytest_versions.result }}
+      run: test "${RESULT}" = "success"
 
   check_annotations:
     name: Check Annotations
