@@ -252,12 +252,12 @@ def p_greater_than_equal(p):
 
 def p_logic_and(p):
     "expr : expr LOGIC_AND expr"
-    p[0] = p[1] & p[3]
+    p[0] = 1 if p[1] and p[3] else 0
 
 
 def p_logic_or(p):
     "expr : expr LOGIC_OR expr"
-    p[0] = p[1] | p[3]
+    p[0] = 1 if p[1] or p[3] else 0
 
 
 def p_error(p):
