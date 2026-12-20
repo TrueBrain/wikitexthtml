@@ -10,7 +10,8 @@ def test_external_link_with_title():
             return True
 
     assert (
-        PageTest("Test").render().html == '<a class="external" href="https://www.example.com" target="_new">Example</a>'
+        PageTest("Test").render().html
+        == '<a class="external" href="https://www.example.com" target="_blank" rel="noopener">Example</a>'
     )
 
 
@@ -22,4 +23,7 @@ def test_external_link_without_title():
         def page_exists(self, page: str) -> bool:
             return True
 
-    assert PageTest("Test").render().html == '<a class="external" href="https://www.example.com" target="_new">[1]</a>'
+    assert (
+        PageTest("Test").render().html
+        == '<a class="external" href="https://www.example.com" target="_blank" rel="noopener">[1]</a>'
+    )

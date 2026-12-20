@@ -140,6 +140,25 @@ def test_style_allowed(style):
     assert page.errors == []
 
 
+@pytest.mark.parametrize(
+    "attributes, expected",
+    [
+        ('target="foo"', 'target="foo" rel="noopener"'),
+        ('target="_blank"', 'target="_blank" rel="noopener"'),
+        ('TARGET="foo" REL="Opener"', 'target="foo" rel="noopener"'),
+        ('target="foo" rel', 'target="foo" rel="noopener"'),
+        ('target="foo" rel="nofollow noopener"', 'target="foo" rel="nofollow noopener"'),
+        # A non-breaking space does not separate values for a browser.
+        ('target="foo" rel="nofollow&nbsp;noopener"', 'target="foo" rel="nofollow noopener"'),
+        ('rel="nofollow"', 'rel="nofollow"'),
+    ],
+)
+def test_link_target_noopener(attributes, expected):
+    page = PageTest(f'<a href="/x" {attributes}>x</a>').render()
+    assert page.html == f'<a href="/x" {expected}>x</a>'
+    assert page.errors == []
+
+
 def test_wikilink_fragment():
     page = PageTest('[[Page#x" onmouseover="alert(1)|x]]').render()
     title = "x&quot; onmouseover=&quot;alert(1)"
