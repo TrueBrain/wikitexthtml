@@ -1,7 +1,20 @@
-import urllib
+import urllib.parse
 import wikitextparser
 
+from typing import Optional
+
 from ...prototype import WikiTextHtml
+
+
+def _parse_number(value: str) -> Optional[int]:
+    if not value.isdecimal():
+        return None
+
+    try:
+        return int(value)
+    except ValueError:
+        # Python limits how many digits it is willing to convert.
+        return None
 
 
 def hook(instance: WikiTextHtml, tag: wikitextparser.Tag):
@@ -14,16 +27,17 @@ def hook(instance: WikiTextHtml, tag: wikitextparser.Tag):
         if attr in ("heights", "widths"):
             if value.endswith("px"):
                 value = value[:-2]
-            if not value.isnumeric():
+            number = _parse_number(value)
+            if number is None:
                 instance.add_error(f'Gallery attribute "{attr}" is not in pixels: {value}.')
-            if attr == "widths":
-                widths = int(value)
+            elif attr == "widths":
+                widths = number
             else:
-                heights = int(value)
+                heights = number
         elif attr == "perrow":
-            if not value.isnumeric():
+            perrow = _parse_number(value)
+            if perrow is None:
                 instance.add_error(f'Gallery attribute "{attr}" is not in a number: {value}.')
-            perrow = int(value)
         elif attr == "caption":
             caption = value
         elif attr == "mode":
