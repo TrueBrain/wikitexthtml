@@ -200,6 +200,8 @@ def p_divide(p):
 
 def p_modulo(p):
     "expr : expr MODULO expr"
+    if p[3] == 0:
+        raise EvaluationError("Division by zero")
     p[0] = p[1] % p[3]
 
 
@@ -278,6 +280,14 @@ def get_argument(parser_function: wikitextparser.ParserFunction, index: int):
 
 
 def evaluate(expr: str, as_str: bool = False):
+    try:
+        return _evaluate(expr, as_str)
+    except (ArithmeticError, TypeError, ValueError) as e:
+        # For example: "ln 0", "exp 9999", or using a complex number.
+        raise EvaluationError("Invalid or out of range operand") from e
+
+
+def _evaluate(expr: str, as_str: bool):
     raw_result = parser.parse(expr)
 
     if not as_str:
