@@ -13,7 +13,7 @@ def ifexist(instance: WikiTextHtml, parser_function: wikitextparser.ParserFuncti
         return
 
     page_title = get_argument(parser_function, 0)
-    page_exists = instance.page_exists(page_title)
+    page_exists = instance.page_exists(instance.resolve_snippets_as_text(page_title))
 
     if page_exists:
         parser_function.string = get_argument(parser_function, 1)

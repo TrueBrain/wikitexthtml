@@ -14,7 +14,7 @@ def encode(instance: WikiTextHtml, parser_function: wikitextparser.ParserFunctio
         )
         return
 
-    url = get_argument(parser_function, 0).strip()
+    url = instance.resolve_snippets(get_argument(parser_function, 0)).strip()
 
     # All variables should already be HTML escaped, so unescape first,
     # as otherwise we are double encoding them.
