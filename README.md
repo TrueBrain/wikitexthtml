@@ -66,6 +66,19 @@ What is nested too deep is shown as text.
 
 These limits do not guarantee a maximum render time; for untrusted pages, also run `render()` with a timeout.
 
+### Images from other sites
+
+Images from other sites are removed and reported in `errors`, as those sites would see the IP address of every reader.
+To allow images from specific sites, override `image_hosts`:
+
+```python
+class WikiPage(Page):
+    image_hosts = ("cdn.example.org",)
+```
+
+A host has to match exactly, including the port if the URL has one; subdomains are not included.
+This also applies to what `file_get_img()` returns, so if your own images are on another host, add it here.
+
 ## Security
 
 Only known-safe tags, attributes, URL schemes and CSS properties end up in `html`; anything else is removed and reported in `errors`.

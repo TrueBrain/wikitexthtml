@@ -6,6 +6,7 @@ import wikitextparser
 from typing import (
     List,
     Set,
+    Tuple,
 )
 
 from .exceptions import ExpansionLimitReached
@@ -37,6 +38,9 @@ class Page(WikiTextHtml):
     expansion_size_limit = 5 * 1024 * 1024  # In characters.
     nesting_depth_limit = 50
     list_depth_limit = 100
+
+    # Other sites that images can be loaded from, like "cdn.example.org".
+    image_hosts = ()  # type: Tuple[str, ...]
 
     def __init__(self, page: str) -> None:
         self._page = page
