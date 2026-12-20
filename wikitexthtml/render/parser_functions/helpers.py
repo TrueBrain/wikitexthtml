@@ -116,6 +116,36 @@ precedence = (
 )
 
 
+MAX_INT = 2**63
+
+
+def _limit(value):
+    """Like PHP: integers that don't fit in 64 bits become floats."""
+    if isinstance(value, int) and abs(value) >= MAX_INT:
+        try:
+            return float(value)
+        except OverflowError as e:
+            raise EvaluationError("Invalid or out of range operand") from e
+    return value
+
+
+def _power(base, exponent):
+    if isinstance(base, int) and isinstance(exponent, int) and 0 <= exponent:
+        # Only use exact integers if the result is guaranteed to be small.
+        if abs(base) <= 1 or base.bit_length() * exponent <= 1024:
+            return _limit(base**exponent)
+    try:
+        return math.pow(base, exponent)
+    except (OverflowError, ValueError) as e:
+        raise EvaluationError("Invalid or out of range operand") from e
+
+
+def _round(value, digits):
+    # Outside this range the result no longer changes, but for integers Python
+    # would still calculate 10 ** -digits.
+    return round(value, max(-400, min(400, int(digits))))
+
+
 def p_parens(p):
     "expr : LPAREN expr RPAREN"
     p[0] = p[2]
@@ -123,7 +153,7 @@ def p_parens(p):
 
 def p_number(p):
     "expr : NUMBER"
-    p[0] = p[1]
+    p[0] = _limit(p[1])
 
 
 def p_float(p):
@@ -133,7 +163,7 @@ def p_float(p):
 
 def p_const(p):
     "expr : CONST"
-    p[0] = p[1]
+    p[0] = constants[p[1].lower()]
 
 
 def p_unary_plus(p):
@@ -148,17 +178,17 @@ def p_unary_minus(p):
 
 def p_unary(p):
     "expr : UNARY expr"
-    p[0] = unary[p[1]](p[2])
+    p[0] = _limit(unary[p[1].lower()](p[2]))
 
 
 def p_power(p):
     "expr : expr POWER expr"
-    p[0] = p[1] ** p[3]
+    p[0] = _power(p[1], p[3])
 
 
 def p_multiply(p):
     "expr : expr MULTIPLY expr"
-    p[0] = p[1] * p[3]
+    p[0] = _limit(p[1] * p[3])
 
 
 def p_divide(p):
@@ -175,17 +205,17 @@ def p_modulo(p):
 
 def p_plus(p):
     "expr : expr PLUS expr"
-    p[0] = p[1] + p[3]
+    p[0] = _limit(p[1] + p[3])
 
 
 def p_minus(p):
     "expr : expr MINUS expr"
-    p[0] = p[1] - p[3]
+    p[0] = _limit(p[1] - p[3])
 
 
 def p_round(p):
     "expr : expr ROUND expr"
-    p[0] = round(p[1], int(p[3]))
+    p[0] = _limit(_round(p[1], p[3]))
 
 
 def p_equal(p):
