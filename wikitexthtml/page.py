@@ -5,6 +5,7 @@ from typing import (
     Set,
 )
 
+from .exceptions import ExpansionLimitReached
 from .prototype import WikiTextHtml
 from .render import (
     bold_and_italic,
@@ -23,14 +24,32 @@ from .render import (
 
 
 class Page(WikiTextHtml):
+    # Limits on how much a page can expand to; override them in a subclass if
+    # needed. Without these, a tiny page can expand to an endless amount of text.
+    template_depth_limit = 100
+    template_count_limit = 5000
+    substitution_count_limit = 50000
+    expansion_size_limit = 5 * 1024 * 1024  # In characters.
+
     def __init__(self, page: str) -> None:
         self._page = page
         self._snippet = []  # type: List[str]
         self._templates = set()  # type: Set[str]
         self._errors = []  # type: List[str]
         self._template_path = []  # type: List[str]
+        self._reset_limits()
+
+    def _reset_limits(self):
+        self._template_count = 0
+        self._substitution_count = 0
+        self._expansion_size = 0
+        self._expansion_halted = False
+        self._snippet_size = 0
+        self._snippet_halted = False
 
     def prepare(self, body, enable_syntax_highlight=False) -> wikitextparser.WikiText:
+        self._reset_limits()
+
         if enable_syntax_highlight:
             body = preprocess.highlight_syntax(self, body)
         else:
@@ -84,6 +103,10 @@ class Page(WikiTextHtml):
         wtp = wikitextparser.parse(body)
         self._replace_snippets(wtp, "post")
 
+        # Reload the parser; if the page was a single snippet that is now
+        # empty, wikitextparser considers the whole document as removed.
+        wtp = wikitextparser.parse(wtp.string)
+
         section.replace(self, wtp)
 
         return postprocess.replace(self, wtp.string)
@@ -106,8 +129,60 @@ class Page(WikiTextHtml):
                 continue
 
             index = int(template_.arguments[1].value)
-            template_.string = self._snippet[index]
+            snippet = self._snippet[index]
+            if not self._charge_snippet(len(snippet)):
+                template_.string = ""
+                continue
+
+            template_.string = snippet
             self._replace_snippets(template_, stage)
+
+    def _charge_snippet(self, size: int) -> bool:
+        """
+        Account for a snippet before it is inserted; returns False if it doesn't fit.
+
+        This is tracked separately from the templates, so reaching a template
+        limit doesn't remove the snippets from the rest of the page.
+        """
+        if self._snippet_halted:
+            return False
+
+        self._snippet_size += size
+        if self._snippet_size > self.expansion_size_limit:
+            self._snippet_halted = True
+            self.add_error(
+                f"Page has more than {self.expansion_size_limit} characters in tables, tags, and preformatted blocks; "
+                f"the blocks that do not fit are removed."
+            )
+            return False
+        return True
+
+    def charge_expansion(self, templates: int = 0, substitutions: int = 0, size: int = 0):
+        """
+        Account for (a part of) a template expansion, before it is done.
+
+        Raises ExpansionLimitReached if this exceeds a limit, and on every call
+        after that. Only the first time an error is added.
+        """
+        if self._expansion_halted:
+            raise ExpansionLimitReached
+
+        self._template_count += templates
+        self._substitution_count += substitutions
+        self._expansion_size += size
+
+        if self._template_count > self.template_count_limit:
+            reason = f"{self.template_count_limit} templates"
+        elif self._substitution_count > self.substitution_count_limit:
+            reason = f"{self.substitution_count_limit} template parameters"
+        elif self._expansion_size > self.expansion_size_limit:
+            reason = f"{self.expansion_size_limit} characters"
+        else:
+            return
+
+        self._expansion_halted = True
+        self.add_error(f"Page expands to more than {reason}; the remaining templates are not expanded.")
+        raise ExpansionLimitReached
 
     def add_error(self, error: str):
         self._errors.append(error)

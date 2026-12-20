@@ -5,12 +5,22 @@ from . import (
     parameter,
     parser_function,
 )
-from ..exceptions import InvalidTemplate
+from ..exceptions import (
+    ExpansionLimitReached,
+    InvalidTemplate,
+)
 from ..prototype import WikiTextHtml
 
 
 def _render_template(instance: WikiTextHtml, template: wikitextparser.Template):
     name = template.name.strip()
+
+    # Also count templates that turn out not to be expanded, as handling those
+    # takes time too.
+    try:
+        instance.charge_expansion(templates=1)
+    except ExpansionLimitReached:
+        return
 
     try:
         if not instance.template_exists(name):
@@ -26,21 +36,32 @@ def _render_template(instance: WikiTextHtml, template: wikitextparser.Template):
             f'Template "{name}" was transcluded itself more than ten times (recursion depth limit reached).'
         )
         return
+    if len(instance._template_path) >= instance.template_depth_limit:
+        instance.add_error(
+            f'Template "{name}" is nested more than {instance.template_depth_limit} levels deep '
+            f"(nesting depth limit reached)."
+        )
+        return
     instance._template_path.append(name)
 
-    body = instance.template_load(name)
-    body = preprocess.begin(instance, body, is_transcluding=True)
-    body = preprocess.hr_line(instance, body)
+    try:
+        body = instance.template_load(name)
+        instance.charge_expansion(size=len(body))
+        body = preprocess.begin(instance, body, is_transcluding=True)
+        body = preprocess.hr_line(instance, body)
 
-    wtp = wikitextparser.parse(body)
+        wtp = wikitextparser.parse(body)
 
-    parameter.replace(instance, wtp, template.arguments)
-    parser_function.replace(instance, wtp)
-    replace(instance, wtp)
+        parameter.replace(instance, wtp, template.arguments)
+        parser_function.replace(instance, wtp)
+        replace(instance, wtp)
 
-    template.string = wtp.string
-
-    instance._template_path.remove(name)
+        template.string = wtp.string
+    except ExpansionLimitReached:
+        # Leave this template as-is; the error is already added.
+        pass
+    finally:
+        instance._template_path.pop()
 
 
 def replace(instance: WikiTextHtml, wikitext: wikitextparser.WikiText, parent: wikitextparser.WikiText = None):

@@ -50,6 +50,11 @@ def replace(
         # Only strip if this was not a multiline value
         if value.count("\n") < 2:
             value = value.strip()
+
+        # Only arguments of a template can make the text grow; parameters on
+        # the page itself are replaced by what is already there.
+        if instance._template_path:
+            instance.charge_expansion(substitutions=1, size=len(value))
         parameter.string = value
 
     # It is possible "[[{{{link|}}}|Text]]"" is now "[[|Text]]". This is not

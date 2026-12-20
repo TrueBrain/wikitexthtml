@@ -44,3 +44,21 @@ class WikiPage(Page):
 
 print(WikiPage("Main Page").render().html)
 ```
+
+### Limits
+
+To prevent a small page from expanding to an endless amount of text, `Page` has a few limits.
+They can be changed by overriding these class attributes:
+
+| Attribute | Default | Limits |
+| --- | --- | --- |
+| `template_depth_limit` | 100 | How deep templates can be nested. |
+| `template_count_limit` | 5000 | How many templates a page can expand. |
+| `substitution_count_limit` | 50000 | How many template parameters (`{{{1}}}`) a page can fill in. |
+| `expansion_size_limit` | 5242880 | How many characters can be processed while expanding templates. Text passed through several templates counts each time. Tables, tags, and preformatted blocks have their own budget of the same size. |
+
+When a limit is reached, `render()` doesn't raise an exception.
+Instead, an entry is added to `errors`, and the remaining templates are shown as `{{name}}`.
+Tables, tags, and preformatted blocks that do not fit are removed.
+
+These limits do not guarantee a maximum render time; for untrusted pages, also run `render()` with a timeout.
