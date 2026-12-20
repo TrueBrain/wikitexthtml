@@ -7,6 +7,7 @@ from typing import (
     Dict,
 )
 
+from ..number import parse_number
 from ...exceptions import InvalidWikiLink
 from ...prototype import WikiTextHtml
 
@@ -90,26 +91,26 @@ def replace(instance: WikiTextHtml, wikilink: wikitextparser.WikiLink):
                 if "x" in option:
                     width, _, height = option.partition("x")
                     if width:
-                        if not width.isnumeric():
+                        if parse_number(width) is None:
                             instance.add_error(
                                 f'Image "{wikilink.title}" sets width attribute but this is not a number: {width}.'
                             )
                         else:
-                            options["width"] = int(width)
-                    if not height.isnumeric():
+                            options["width"] = parse_number(width)
+                    if parse_number(height) is None:
                         instance.add_error(
                             f'Image "{wikilink.title}" sets height attribute but this is not a number: {height}.'
                         )
                     else:
-                        options["height"] = int(height)
+                        options["height"] = parse_number(height)
                 else:
                     width = option
-                    if not width.isnumeric():
+                    if parse_number(width) is None:
                         instance.add_error(
                             f'Image "{wikilink.title}" sets width attribute but this is not a number: {width}.'
                         )
                     else:
-                        options["width"] = int(width)
+                        options["width"] = parse_number(width)
             elif option.startswith("link="):
                 options["link"] = option[5:]
                 options["title"] = option[5:]
