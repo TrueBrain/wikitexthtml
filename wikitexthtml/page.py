@@ -4,6 +4,7 @@ import secrets
 import wikitextparser
 
 from typing import (
+    Callable,
     List,
     Set,
 )
@@ -37,6 +38,8 @@ class Page(WikiTextHtml):
     expansion_size_limit = 5 * 1024 * 1024  # In characters.
     nesting_depth_limit = 50
     list_depth_limit = 100
+    error_count_limit = 1000
+    error_size_limit = 500  # In characters, per error.
 
     def __init__(self, page: str) -> None:
         self._page = page
@@ -56,6 +59,8 @@ class Page(WikiTextHtml):
         self._expansion_halted = False
         self._snippet_size = 0
         self._snippet_halted = False
+        self._error_count = 0
+        self._error_snippet_size = 0
         self._limit_errors = set()  # type: Set[str]
 
     def prepare(self, body, enable_syntax_highlight=False) -> wikitextparser.WikiText:
@@ -161,12 +166,14 @@ class Page(WikiTextHtml):
         Only use this to look at the content. What goes back in the page should
         use the marker, as otherwise the content is processed as wikitext.
         """
+        return self._resolve_snippets(text, self._charge_snippet)
 
+    def _resolve_snippets(self, text: str, charge: Callable[[int], bool]) -> str:
         def resolve(match):
             snippet = self._snippet[int(match[0].split("|")[2])]
-            if not self._charge_snippet(len(snippet)):
+            if not charge(len(snippet)):
                 return ""
-            return self.resolve_snippets(snippet)
+            return self._resolve_snippets(snippet, charge)
 
         return self._snippet_pattern.sub(resolve, text)
 
@@ -210,12 +217,18 @@ class Page(WikiTextHtml):
         self._snippet_size += size
         if self._snippet_size > self.expansion_size_limit:
             self._snippet_halted = True
-            self.add_error(
+            self.add_limit_error(
+                "snippet_size_limit",
                 f"Page has more than {self.expansion_size_limit} characters in tables, tags, and preformatted blocks; "
-                f"the blocks that do not fit are removed."
+                f"the blocks that do not fit are removed.",
             )
             return False
         return True
+
+    def _charge_error_snippet(self, size: int) -> bool:
+        """Similar to _charge_snippet(), but for errors; so errors never remove a part of the page."""
+        self._error_snippet_size += size
+        return self._error_snippet_size <= self.expansion_size_limit
 
     def charge_expansion(self, templates: int = 0, substitutions: int = 0, size: int = 0):
         """
@@ -241,17 +254,35 @@ class Page(WikiTextHtml):
             return
 
         self._expansion_halted = True
-        self.add_error(f"Page expands to more than {reason}; the remaining templates are not expanded.")
+        self.add_limit_error(
+            "expansion_limit", f"Page expands to more than {reason}; the remaining templates are not expanded."
+        )
         raise ExpansionLimitReached
 
     def add_limit_error(self, limit: str, error: str):
-        """Add an error about reaching a limit, but only the first time."""
+        """Add an error about reaching a limit, but only the first time; this is never left out."""
         if limit not in self._limit_errors:
             self._limit_errors.add(limit)
-            self.add_error(error)
+            self._errors.append(error)
 
     def add_error(self, error: str):
-        self._errors.append(self.resolve_snippets(error))
+        """Add an error; errors can quote the page, so both their amount and their size are limited."""
+        if self._error_count >= self.error_count_limit:
+            self.add_limit_error(
+                "error_count_limit",
+                f"Page has more than {self.error_count_limit} errors; the remaining errors are not shown.",
+            )
+            return
+        self._error_count += 1
+
+        error = self._resolve_snippets(error, self._charge_error_snippet)
+        if len(error) > self.error_size_limit:
+            # What is wrong is mostly at the start, so keep more of that.
+            marker = " [...] "
+            tail = self.error_size_limit // 5
+            head = max(self.error_size_limit - tail - len(marker), 0)
+            error = error[:head] + marker + error[len(error) - tail :]
+        self._errors.append(error)
 
     @property
     def html(self):

@@ -220,3 +220,46 @@ def test_nested_images_do_not_grow_exponentially():
     page = render("[[File:a.png|" * 40 + "x" + "]]" * 40, {})
     assert len(page.html) < 10000
     assert page.errors == []
+
+
+def test_error_size_limit():
+    page = render("[[File:a.png" + "|a" * 20000 + "]]", {})
+    assert len(page.errors) == 1001
+    assert all(len(error) <= 500 for error in page.errors)
+    assert page.errors[0].startswith('Image "File:a.png" has option "a" and "a"; either one of them is not a valid')
+    assert " [...] " in page.errors[0]
+    assert page.errors[0].endswith('|a|a]]").')
+
+
+def test_error_size_limit_boundary():
+    error = 'Namespace "a" is an unknown namespace (wikilink "[[A:B]]").'
+    assert render("[[A:B]]", {}, error_size_limit=len(error)).errors == [error]
+
+    page = render("[[A:B]]", {}, error_size_limit=len(error) - 1)
+    assert page.errors == ['Namespace "a" is an unknown namespace (w [...] "[[A:B]]").']
+    assert len(page.errors[0]) == len(error) - 1
+
+
+def test_error_count_limit_boundary():
+    errors = ['Namespace "a" is an unknown namespace (wikilink "[[A:B]]").'] * 2
+    assert render("[[A:B]]" * 2, {}, error_count_limit=2).errors == errors
+
+    page = render("[[A:B]]" * 4, {}, error_count_limit=2)
+    assert page.errors == errors + ["Page has more than 2 errors; the remaining errors are not shown."]
+
+
+def test_limit_errors_ignore_error_count_limit():
+    page = render("{{A}}{{A}}", {"A": "x"}, error_count_limit=0, template_count_limit=1)
+    assert page.errors == ["Page expands to more than 1 templates; the remaining templates are not expanded."]
+
+    page = render("<nowiki>xxxxx</nowiki>", {}, error_count_limit=0, expansion_size_limit=4)
+    assert len(page.errors) == 1
+    assert "more than 4 characters in tables, tags, and preformatted blocks" in page.errors[0]
+
+
+def test_errors_do_not_remove_snippets():
+    body = "<nowiki>keep</nowiki> [[File:a.png|<nowiki>" + "y" * 100 + "</nowiki>" + "|a" * 50 + "]]"
+    page = render(body, {}, expansion_size_limit=1000)
+    assert "keep" in page.html
+    assert len(page.errors) == 50
+    assert not any("blocks that do not fit" in error for error in page.errors)

@@ -58,17 +58,20 @@ They can be changed by overriding these class attributes:
 | `expansion_size_limit` | 5242880 | How many characters can be processed while expanding templates. Text passed through several templates counts each time. Tables, tags, and preformatted blocks have their own budget of the same size. |
 | `nesting_depth_limit` | 50 | How deep templates, parameters, and links can be nested in each other in the text. Brackets that are not closed can count too. |
 | `list_depth_limit` | 100 | How deep lists can be nested. |
+| `error_count_limit` | 1000 | How many entries a render can add to `errors`. Entries about reaching one of the other limits, except `template_depth_limit`, are always added. |
+| `error_size_limit` | 500 | How many characters an entry in `errors` can have. Of longer entries, the middle is replaced by `[...]`. |
 
 When a limit is reached, `render()` doesn't raise an exception.
 Instead, an entry is added to `errors`, and the remaining templates are shown as `{{name}}`.
 Tables, tags, and preformatted blocks that do not fit are removed.
 What is nested too deep is shown as text.
+Errors that do not fit are left out.
 
 These limits do not guarantee a maximum render time; for untrusted pages, also run `render()` with a timeout.
 
 ## Security
 
-Only known-safe tags, attributes, URL schemes and CSS properties end up in `html`; anything else is removed and reported in `errors`.
+Only known-safe tags, attributes, URL schemes and CSS properties end up in `html`; anything else is removed and reported in `errors`, up to `error_count_limit`.
 When the wikitext comes from people you don't trust, also do the following in your application:
 
 - Escape entries of `errors` before showing them in HTML. They are plain text, and can contain parts of the wikitext.
