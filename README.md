@@ -11,7 +11,7 @@ wikitexthtml is a library that renders HTML from WikiText.
 
 ## Dependencies
 
-- Python3.8 or higher.
+- Python3.10 or higher.
 - `python-slugify` (via `setup.py`), for slugs in anchors
 - `ply` (via `setup.py`), to implement `{{#ifexpr}}` and `{{#expr}}`
 - `wikitextparser` (via `setup.py`), to make sense of wikitext
