@@ -62,3 +62,12 @@ Instead, an entry is added to `errors`, and the remaining templates are shown as
 Tables, tags, and preformatted blocks that do not fit are removed.
 
 These limits do not guarantee a maximum render time; for untrusted pages, also run `render()` with a timeout.
+
+## Security
+
+Only known-safe tags, attributes, URL schemes and CSS properties end up in `html`; anything else is removed and reported in `errors`.
+When the wikitext comes from people you don't trust, also do the following in your application:
+
+- Escape entries of `errors` before showing them, as they can contain parts of the wikitext.
+- Send a `Content-Security-Policy` header that doesn't allow inline scripts, for example `default-src 'self'; style-src 'self' 'unsafe-inline'`.
+- Set `contain: paint` on the element you put `html` in. Wikitext can use `position: absolute`, and this prevents it from covering the rest of your site.
