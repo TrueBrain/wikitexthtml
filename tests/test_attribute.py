@@ -29,4 +29,5 @@ def render(body: str) -> Page:
     ],
 )
 def test_attribute_without_value(tag, result):
-    assert result in render(f"a{tag}b").html
+    # Outside a table, a <td> has no meaning and is removed.
+    assert result in render(f"<table><tr>{tag}b</table>").html
