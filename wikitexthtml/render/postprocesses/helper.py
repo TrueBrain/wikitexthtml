@@ -40,8 +40,13 @@ class ChainHTMLParser(HTMLParser):
     def handle_pi(self, data):
         self.handle_data(f"<?{data}>")
 
-    def unknown_decl(self, data):
-        raise NotImplementedError(f"Unknown data in output: {data}")
+    def parse_html_declaration(self, i):
+        # Things like "<![if x]>" have no meaning in HTML, and how they are
+        # parsed (or not) differs per Python version. So show them as text.
+        if self.rawdata.startswith("<![", i):
+            self.handle_data("&lt;![")
+            return i + 3
+        return super().parse_html_declaration(i)
 
     def get_endtag_text(self, tag):
         return f"</{tag}>"
