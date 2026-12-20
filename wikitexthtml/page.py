@@ -1,3 +1,4 @@
+import secrets
 import wikitextparser
 
 from typing import (
@@ -34,6 +35,8 @@ class Page(WikiTextHtml):
     def __init__(self, page: str) -> None:
         self._page = page
         self._snippet = []  # type: List[str]
+        # Random, so the content of a page can never contain a valid marker.
+        self._snippet_name = f"__snippet_{secrets.token_hex(16)}"
         self._templates = set()  # type: Set[str]
         self._errors = []  # type: List[str]
         self._template_path = []  # type: List[str]
@@ -123,7 +126,7 @@ class Page(WikiTextHtml):
 
     def _replace_snippets(self, wikitext: wikitextparser.WikiText, stage: str):
         for template_ in reversed(wikitext.templates):
-            if template_.name != "__snippet":
+            if template_.name != self._snippet_name:
                 continue
             if template_.arguments[0].value != stage:
                 continue

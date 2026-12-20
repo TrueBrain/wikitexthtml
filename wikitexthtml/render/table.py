@@ -97,7 +97,7 @@ def _render_table(instance: WikiTextHtml, table: wikitextparser.Table):
     content += "</table>\n"
 
     index = instance.store_snippet(content)
-    table.string = "{{" + f"__snippet|wikilink|{index}|table" + "}}"
+    table.string = "{{" + f"{instance._snippet_name}|wikilink|{index}|table" + "}}"
 
 
 def replace(instance: WikiTextHtml, wikitext: wikitextparser.WikiText):
