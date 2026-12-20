@@ -24,6 +24,6 @@ setuptools.setup(
         "pygments",
         "python-slugify",
         "ply",
-        "wikitextparser",
+        "wikitextparser>=3.0.0",
     ],
 )

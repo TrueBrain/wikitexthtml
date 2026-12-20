@@ -11,8 +11,32 @@ WIKILINK_NAMESPACES = {
 }
 
 
+def _is_file(wikilink: wikitextparser.WikiLink) -> bool:
+    return wikilink.title.partition(":")[0].strip().lower() in ("file", "image")
+
+
+def _replace_with_text(wikilink: wikitextparser.WikiLink):
+    # Encode the markup, so nothing sees this as a wikilink later on.
+    text = "" if wikilink.text is None else f"&#124;{wikilink.text}"
+    wikilink.string = f"&#91;&#91;{wikilink.target}{text}&#93;&#93;"
+
+
 def replace(instance: WikiTextHtml, wikitext: wikitextparser.WikiText):
-    for wikilink in reversed(wikitext.wikilinks):
+    wikilinks = wikitext.wikilinks
+
+    # Only files can have another wikilink inside them (in their caption). For
+    # everything else only the inner wikilink is valid, and the outer is text.
+    #
+    # The wikilinks are sorted by where they start. So if there is any wikilink
+    # inside another, the first of those directly follows it.
+    has_nested = [following.span[0] < wikilink.span[1] for wikilink, following in zip(wikilinks, wikilinks[1:])]
+    has_nested.append(False)
+
+    for wikilink, nested in reversed(list(zip(wikilinks, has_nested))):
+        if nested and not _is_file(wikilink):
+            _replace_with_text(wikilink)
+            continue
+
         title = wikilink.title.lower()
 
         if "{{{" in title:
