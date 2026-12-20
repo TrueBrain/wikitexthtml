@@ -3,6 +3,7 @@ import wikitextparser
 
 from typing import List
 
+from .number import parse_number
 from ..prototype import WikiTextHtml
 
 
@@ -37,9 +38,10 @@ def replace(
         # search for the 4th positional argument in this example.
         value = _lookup_named(function_arguments, parameter.name)
 
-        if value is None and parameter.name.isnumeric():
-            index = int(parameter.name)
-            value = _lookup_nth_positional(function_arguments, index)
+        if value is None:
+            index = parse_number(parameter.name)
+            if index is not None:
+                value = _lookup_nth_positional(function_arguments, index)
 
         if value is None:
             if parameter.default is not None:

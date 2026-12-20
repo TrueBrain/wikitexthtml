@@ -8,6 +8,7 @@ from pygments.formatters import HtmlFormatter
 
 from . import bold_and_italic
 from .config import VALID_TAGS
+from .number import parse_number
 from ..prototype import WikiTextHtml
 
 COMMENT_PATTERN = regex.compile(r"<!--[\s\S]*?(?>-->|\Z)")
@@ -96,7 +97,10 @@ def highlight_syntax(instance: WikiTextHtml, body: str) -> str:
     for match in reversed(list(SYNTAXHIGHLIGHT_PATTERN.finditer(body))):
         lang = match.group("lang")
         line_boolean = True if match.group("line") else False
-        line_start = int(match.group("lineStart")) if match.group("lineStart") else 1
+        line_start = parse_number(match.group("lineStart") or "1")
+        if line_start is None:
+            instance.add_error("Syntax highlighting: invalid line number to start at.")
+            line_start = 1
         content = match.group("code")
 
         try:
