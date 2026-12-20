@@ -1,6 +1,8 @@
 import html
 import regex
 
+from typing import Iterable
+
 from .helper import ChainHTMLParser
 from ..config import (
     ATTRIBUTE_TO_STYLE,
@@ -16,6 +18,7 @@ from ..config import (
 # Browsers ignore (some) control characters and whitespace in a URL.
 URL_IGNORED_PATTERN = regex.compile(r"[\x00-\x20\x7f-\x9f]")
 URL_SCHEME_PATTERN = regex.compile(r"([^/?#:]*):")
+URL_HOST_PATTERN = regex.compile(r"(?:https?:)?//([^/?#]*)", regex.IGNORECASE)
 
 # Escapes and comments can hide what a value really is, and blocks can contain
 # other declarations.
@@ -26,6 +29,18 @@ CSS_FUNCTION_PATTERN = regex.compile(r"([\w-]*)\s*\(")
 def _is_safe_url(attribute: str, url: str) -> bool:
     scheme = URL_SCHEME_PATTERN.match(URL_IGNORED_PATTERN.sub("", url))
     return scheme is None or scheme[1].lower() in URL_SCHEMES[attribute]
+
+
+def _is_allowed_image(url: str, hosts: Iterable[str]) -> bool:
+    # Look at the URL like a browser does, which also reads "\" as "/". The
+    # strip() is also done on the value that ends up in the HTML.
+    url = URL_IGNORED_PATTERN.sub("", url.strip()).replace("\\", "/")
+    if not url.startswith("//") and URL_SCHEME_PATTERN.match(url) is None:
+        return True
+
+    # Anything unusual, like "https:/host" or "user@host", never matches.
+    host = URL_HOST_PATTERN.match(url)
+    return host is not None and host[1].lower() in [allowed.lower() for allowed in hosts]
 
 
 def _is_safe_css(declaration: str) -> bool:
@@ -109,6 +124,9 @@ class HTMLParser(ChainHTMLParser):
             if value is not None:
                 if key in URL_SCHEMES and not _is_safe_url(key, value):
                     self._add_error(f'URL "{value}" on tag "{tag}" is not allowed.')
+                    continue
+                if key == "src" and not _is_allowed_image(value, self.instance.image_hosts):
+                    self._add_error(f'Image "{value}" is on a site that is not allowed.')
                     continue
                 if key == "style":
                     value = self._clean_style(tag, value)

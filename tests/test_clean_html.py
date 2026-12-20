@@ -87,6 +87,70 @@ def test_external_link_allowed(url):
 
 
 @pytest.mark.parametrize(
+    "url",
+    [
+        "//evil.example/x.gif",
+        # Without encoding, these are turned into an external link first.
+        "&#104;ttps://evil.example/x.gif",
+        "&#72;TTP://evil.example/x.gif",
+        "https:evil.example/x.gif",
+        "https:/evil.example/x.gif",
+        "///evil.example/x.gif",
+        "/\\evil.example/x.gif",
+        "\\\\evil.example/x.gif",
+        "/&#9;/evil.example/x.gif",
+        "&#1;//evil.example/x.gif",
+        # Not whitespace for a browser, but we do remove it from the value.
+        "&nbsp;//evil.example/x.gif",
+        "//cdn.example.evil.example/x.gif",
+        "//sub.cdn.example/x.gif",
+        "//cdn.example:81/x.gif",
+        "//cdn.example@evil.example/x.gif",
+        "//evil.example\\@cdn.example/x.gif",
+        "//evil.example/cdn.example",
+    ],
+)
+def test_image_host_not_allowed(url):
+    page = PageTest(f'<img src="{url}" alt="x">')
+    page.image_hosts = ("cdn.example",)
+    page.render()
+    assert page.html == '<img alt="x">'
+    assert len(page.errors) == 1
+
+
+@pytest.mark.parametrize("url", ["x.gif", "/x.gif", "../x.gif", "?x=//a", "/x//a:b.gif", "#a"])
+def test_image_same_site(url):
+    page = PageTest(f'<img src="{url}">').render()
+    assert page.html == f'<img src="{url}">'
+    assert page.errors == []
+
+
+@pytest.mark.parametrize("url", ["//cdn.example/x.gif", "https://CDN.example/x.gif", "http://cdn.example:81?x"])
+def test_image_host_allowed(url):
+    # Without encoding, this is turned into an external link first.
+    page = PageTest(f'<img src="{url.replace("h", "&#104;", 1)}">')
+    page.image_hosts = ("Cdn.example", "cdn.example:81")
+    page.render()
+    assert page.html == f'<img src="{url}">'
+    assert page.errors == []
+
+
+def test_image_host_file():
+    class PageCdn(PageTest):
+        def file_get_img(self, url: str, thumb: int = None) -> str:
+            return f"//cdn.example/{url}"
+
+    page = PageCdn("[[File:a.png]]").render()
+    assert "src=" not in page.html
+    assert page.errors == ['Image "//cdn.example/a.png" is on a site that is not allowed.']
+
+    PageCdn.image_hosts = ("cdn.example",)
+    page = PageCdn("[[File:a.png]]").render()
+    assert 'src="//cdn.example/a.png"' in page.html
+    assert page.errors == []
+
+
+@pytest.mark.parametrize(
     "style",
     [
         "position: fixed",
