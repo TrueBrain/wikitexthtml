@@ -1,5 +1,5 @@
 import html
-import urllib
+import urllib.parse
 import wikitextparser
 
 from .helpers import get_argument
