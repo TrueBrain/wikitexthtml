@@ -1,11 +1,11 @@
 from html.parser import HTMLParser
 
-# Ensure we don't consider <script> and <style> special;
-# from our perspective, they are not.
-HTMLParser.CDATA_CONTENT_ELEMENTS = ()
-
 
 class ChainHTMLParser(HTMLParser):
+    # Ensure we don't consider <script> and <style> special;
+    # from our perspective, they are not.
+    CDATA_CONTENT_ELEMENTS = ()
+
     def __init__(self, instance) -> None:
         super().__init__(convert_charrefs=False)
         self.instance = instance
