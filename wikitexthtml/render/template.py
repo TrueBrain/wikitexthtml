@@ -24,7 +24,8 @@ def _render_template(instance: WikiTextHtml, template: wikitextparser.Template):
         return
 
     try:
-        if not instance.template_exists(name):
+        exists = instance.template_exists(name)
+        if not exists:
             instance.add_error(f'Template "{name}" does not exist.')
     except InvalidTemplate as e:
         # Errors always end with a dot, hence the [:-1].
@@ -46,7 +47,10 @@ def _render_template(instance: WikiTextHtml, template: wikitextparser.Template):
     instance._template_path.append(name)
 
     try:
-        body = instance.template_load(name)
+        body = instance.template_load(name) if exists else instance.template_missing(name)
+        if body is None:
+            return
+
         instance.charge_expansion(size=len(body))
         body = preprocess.begin(instance, body, is_transcluding=True)
         body = preprocess.hr_line(instance, body)

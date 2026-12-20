@@ -84,6 +84,7 @@ This also applies to what `file_get_img()` returns, so if your own images are on
 Only known-safe tags, attributes, URL schemes and CSS properties end up in `html`; anything else is removed and reported in `errors`.
 When the wikitext comes from people you don't trust, also do the following in your application:
 
+- Validate the names your methods receive, like those of templates and files. They come from the wikitext, so `{{../../etc/passwd}}` calls `template_exists("../../etc/passwd")`. See [prototype.py](https://github.com/TrueBrain/wikitexthtml/blob/main/wikitexthtml/prototype.py) for how to refuse a name.
 - Escape entries of `errors` before showing them in HTML. They are plain text, and can contain parts of the wikitext.
 - Send a `Content-Security-Policy` header that doesn't allow inline scripts, for example `default-src 'self'; style-src 'self' 'unsafe-inline'`.
 - Set `contain: paint` on the element you put `html` in. Wikitext can use `position: absolute`, and this prevents it from covering the rest of your site.

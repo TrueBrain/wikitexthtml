@@ -2,6 +2,7 @@ import urllib.parse
 import wikitextparser
 
 from ..number import parse_number
+from ...exceptions import InvalidWikiLink
 from ...prototype import WikiTextHtml
 
 
@@ -55,16 +56,27 @@ def hook(instance: WikiTextHtml, tag: wikitextparser.Tag):
         if not image.lower().startswith("file:"):
             instance.add_error(f'Gallery entry "{image}" is not a valid gallery entry.')
             continue
-        image = instance.resolve_snippets_as_text(image[5:])
+        filename = instance.resolve_snippets_as_text(image[5:]).strip()
 
-        url = instance.file_get_link(image)
+        try:
+            exists = instance.file_exists(filename)
+        except InvalidWikiLink as e:
+            # Errors always end with a dot, hence the [:-1].
+            instance.add_error(f'{e.args[0][:-1]} (gallery entry "{image}").')
+            continue
+
+        url = instance.file_get_link(filename)
         url = urllib.parse.quote(url)
 
-        img = instance.file_get_img(image)
-        img = urllib.parse.quote(img)
+        if exists:
+            img = instance.file_get_img(filename)
+            img = urllib.parse.quote(img)
 
-        content_item = f'<img src="{img}" style="max-width: {widths}px; max-height: {heights}px;" />\n'
-        content_item = f'<a href="{url}">\n{content_item}</a>\n'
+            content_item = f'<img src="{img}" style="max-width: {widths}px; max-height: {heights}px;" />\n'
+            content_item = f'<a href="{url}">\n{content_item}</a>\n'
+        else:
+            instance.add_error(f'Upload "{image}" does not exist (gallery entry "{image}").')
+            content_item = f'<a href="{url}" class="new">{image}</a>\n'
         content_item = f'<div style="margin: 10px auto;">\n{content_item}</div>\n'
 
         style = f'style="width: {widths + 30}px; height: {heights + 30}px;"'

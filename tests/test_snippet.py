@@ -11,7 +11,7 @@ def render(body: str) -> Page:
         def page_exists(self, page: str) -> bool:
             return True
 
-        def template_load(self, template: str) -> str:
+        def template_missing(self, template: str) -> str:
             return ""
 
         def template_exists(self, template: str) -> bool:
