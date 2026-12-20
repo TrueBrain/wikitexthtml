@@ -1,0 +1,13 @@
+version: 2
+updates:
+- package-ecosystem: github-actions
+  directory: /
+  schedule:
+    interval: monthly
+  # Give others some time to spot a bad release before we use it.
+  cooldown:
+    default-days: 7
+  groups:
+    actions:
+      patterns:
+      - "*"
