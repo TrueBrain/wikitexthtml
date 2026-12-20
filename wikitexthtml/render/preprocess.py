@@ -51,7 +51,7 @@ def begin(instance: WikiTextHtml, body: str, is_transcluding: bool = False) -> s
 
         index = instance.store_snippet(content)
         start, end = match.span()
-        body = body[:start] + "{{" + f"__snippet|post|{index}|nowiki" + "}}" + body[end:]
+        body = body[:start] + "{{" + f"{instance._snippet_name}|post|{index}|nowiki" + "}}" + body[end:]
 
     # Remove existing <pre> blocks and HTML escape all their content. A <pre>
     # block in wikitext acts like a <nowiki> block, but any <nowiki> inside a
@@ -62,7 +62,7 @@ def begin(instance: WikiTextHtml, body: str, is_transcluding: bool = False) -> s
 
         index = instance.store_snippet(f"<pre>{content}</pre>")
         start, end = match.span()
-        body = body[:start] + "{{" + f"__snippet|post|{index}|pre" + "}}" + body[end:]
+        body = body[:start] + "{{" + f"{instance._snippet_name}|post|{index}|pre" + "}}" + body[end:]
 
     # Remove all comments from the page
     body = regex.sub(COMMENT_PATTERN, r"", body)
@@ -128,7 +128,7 @@ def highlight_syntax(instance: WikiTextHtml, body: str) -> str:
         start, end = match.span()
 
         # Re-insert formatted block.
-        body = body[:start] + "{{" + f"__snippet|post|{index}|syntaxhighlight" + "}}" + body[end:]
+        body = body[:start] + "{{" + f"{instance._snippet_name}|post|{index}|syntaxhighlight" + "}}" + body[end:]
 
     return body
 
@@ -204,6 +204,6 @@ def pre_block(instance: WikiTextHtml, body: str) -> str:
 
         index = instance.store_snippet(f"<pre>{content}</pre>")
         start, end = match.span()
-        body = body[:start] + "{{" + f"__snippet|post|{index}|pre" + "}}" + body[end:]
+        body = body[:start] + "{{" + f"{instance._snippet_name}|post|{index}|pre" + "}}" + body[end:]
 
     return body

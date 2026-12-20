@@ -14,4 +14,4 @@ def call_hooks(instance: WikiTextHtml, wikitext: wikitextparser.WikiText):
             content = func(instance, tag)
 
             index = instance.store_snippet(content)
-            tag.string = "{{" + f"__snippet|post|{index}|{tagname}" + "}}"
+            tag.string = "{{" + f"{instance._snippet_name}|post|{index}|{tagname}" + "}}"

@@ -47,7 +47,7 @@ def replace(instance: WikiTextHtml, wikitext: wikitextparser.WikiText, parent: w
     for template in reversed(wikitext.templates):
         # These snippets are meant to be replaced at the end, so hold off on
         # those for now.
-        if template.name == "__snippet":
+        if template.name == instance._snippet_name:
             continue
 
         # Run the templates breadth first. This means that if there is any
