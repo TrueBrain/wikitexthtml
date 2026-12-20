@@ -1,5 +1,6 @@
 import html
 import pytest
+import re
 
 from wikitexthtml import Page
 
@@ -72,3 +73,21 @@ def test_external_link_in_link_in_link():
     page = render("[[A|[http://example.com text] [[B]]]]")
     assert 'href="http://example.com"' in page.html
     assert f"</a> {LINK_B}]]" in html.unescape(page.html)
+
+
+@pytest.mark.parametrize(
+    "target, expected",
+    [
+        ("/a.example/b", "/a.example/b"),
+        ("//a.example/b", "/a.example/b"),
+        (":/a.example/b", "/a.example/b"),
+        ("/\\a.example/b", "/%5Ca.example/b"),
+        ("/", "/"),
+        ("a/b", "/a/b"),
+    ],
+)
+@pytest.mark.parametrize("body", ["[[{}|x]]", "[[File:x.png|link={}]]", "[[File:x.png|thumb|link={}|x]]"])
+def test_link_stays_on_site(body, target, expected):
+    page = render(body.format(target))
+    links = re.findall(r'href="([^"]*)"', page.html)
+    assert links and set(links) == {expected}
