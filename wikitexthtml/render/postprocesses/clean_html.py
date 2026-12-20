@@ -95,6 +95,12 @@ class HTMLParser(ChainHTMLParser):
             if style:
                 attrs["style"] = f"{style}{(attrs.get('style') or '').strip()}"
 
+        # Without "noopener", the linked site can redirect the tab the link was
+        # in. Browsers only imply this for target="_blank".
+        if tag == "a" and "target" in attrs:
+            rel = [value for value in (attrs.get("rel") or "").split() if value.lower() not in ("noopener", "opener")]
+            attrs["rel"] = " ".join([*rel, "noopener"])
+
         for key, value in attrs.items():
             if key not in GLOBAL_ATTRIBUTES and key not in TAG_ATTRIBUTES.get(tag, ()):
                 self._add_error(f'Attribute "{key}" on tag "{tag}" is not allowed.')
