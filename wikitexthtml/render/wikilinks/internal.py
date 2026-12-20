@@ -54,6 +54,7 @@ def replace(instance: WikiTextHtml, wikilink: wikitextparser.WikiLink):
     url = instance.clean_url(url)
 
     if url:
-        url = f"/{urllib.parse.quote(url)}"
+        # A URL that starts with "//" points to another site.
+        url = f"/{urllib.parse.quote(url.lstrip('/'))}"
 
     wikilink.string = f'<a href="{url}{hash}"{link_extra} title="{title}">{text}</a>'

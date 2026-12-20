@@ -132,7 +132,8 @@ def replace(instance: WikiTextHtml, wikilink: wikitextparser.WikiLink):
                     options["link"] = options["link"][1:]
 
                 if options["link"] and not options["link"].startswith(("http://", "https://")):
-                    options["link"] = f"/{options['link']}"
+                    # A URL that starts with "//" points to another site.
+                    options["link"] = f"/{options['link'].lstrip('/')}"
             elif option.startswith("alt="):
                 options["alt"] = option[4:]
             elif title == "":
