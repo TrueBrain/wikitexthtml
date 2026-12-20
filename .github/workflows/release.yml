@@ -4,15 +4,22 @@ on:
   release:
     types: [published]
 
+# Every job asks for only what it needs.
+permissions: {}
+
 jobs:
-  release:
-    name: Release
+  build:
+    name: Build
     runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
 
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         fetch-depth: 0
+        persist-credentials: false
 
     - name: Set up Python
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -21,22 +28,65 @@ jobs:
 
     - name: Install dependencies
       run: |
-        python -m pip install --upgrade pip
-        pip install twine wheel
+        python -m pip install --require-hashes -r .github/release/requirements.txt
 
     - name: Build
       run: |
         python setup.py sdist bdist_wheel
 
-    - name: Publish to PyPi
-      env:
-        TWINE_PASSWORD: ${{ secrets.PYPI_PASSWORD }}
-      run: |
-        twine upload --username __token__ dist/*.whl dist/*.tar.gz
+    - name: Upload artifact
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: dist
+        path: dist/
+        if-no-files-found: error
+
+  # PyPI only accepts uploads from this workflow filename and environment; when
+  # changing either, also change the Trusted Publisher on PyPI.
+  publish_pypi:
+    name: Publish to PyPI
+    needs:
+    - build
+    runs-on: ubuntu-latest
+
+    environment:
+      name: pypi
+      url: https://pypi.org/project/wikitexthtml/
+
+    permissions:
+      id-token: write
+
+    steps:
+    - name: Download artifact
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: dist
+        path: dist/
+
+    - name: Publish to PyPI
+      uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  publish_github:
+    name: Publish to GitHub releases
+    needs:
+    - build
+    - publish_pypi
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+    - name: Download artifact
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: dist
+        path: dist/
 
     - name: Publish to GitHub releases
       env:
         GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
         TAG: ${{ github.event.release.tag_name }}
       run: |
         gh release upload "${TAG}" dist/*.whl dist/*.tar.gz

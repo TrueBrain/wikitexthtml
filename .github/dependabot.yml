@@ -11,3 +11,11 @@ updates:
     actions:
       patterns:
       - "*"
+
+# The tools release.yml builds with.
+- package-ecosystem: pip
+  directory: /.github/release
+  schedule:
+    interval: monthly
+  cooldown:
+    default-days: 7
