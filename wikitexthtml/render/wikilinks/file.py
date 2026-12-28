@@ -125,17 +125,19 @@ def replace(instance: WikiTextHtml, wikilink: wikitextparser.WikiLink):
                     else:
                         options["width"] = parse_number(width)
             elif option.startswith("link="):
-                options["link"] = instance.resolve_snippets_as_text(option[5:])
-                options["title"] = option[5:]
+                # Page names, URLs, and texts are case-sensitive, so use the raw option.
+                link = raw_option.strip()[5:]
+                options["link"] = instance.resolve_snippets_as_text(link)
+                options["title"] = link
 
                 if options["link"].startswith(":"):
                     options["link"] = options["link"][1:]
 
-                if options["link"] and not options["link"].startswith(("http://", "https://")):
+                if options["link"] and not options["link"].lower().startswith(("http://", "https://")):
                     # A URL that starts with "//" points to another site.
                     options["link"] = f"/{options['link'].lstrip('/')}"
             elif option.startswith("alt="):
-                options["alt"] = option[4:]
+                options["alt"] = raw_option.strip()[4:]
             elif title == "":
                 # Anything we don't understand has to be the title .. we hope
                 title = raw_option.strip()
@@ -205,7 +207,7 @@ def replace(instance: WikiTextHtml, wikilink: wikitextparser.WikiLink):
         else:
             content = title
 
-        if options["link"].startswith(("http://", "https://")):
+        if options["link"].lower().startswith(("http://", "https://")):
             if has_snippet:
                 # This is processed as wikitext, so encode what has a meaning there.
                 options["link"] = urllib.parse.quote(options["link"], safe="%/:=&?~#+!$,;@()*")

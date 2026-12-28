@@ -91,3 +91,24 @@ def test_link_stays_on_site(body, target, expected):
     page = render(body.format(target))
     links = re.findall(r'href="([^"]*)"', page.html)
     assert links and set(links) == {expected}
+
+
+@pytest.mark.parametrize(
+    "link, expected",
+    [
+        ("Main Page", "/Main%20Page"),
+        ("https://example.com/Manual.PDF", "https://example.com/Manual.PDF"),
+        ("HTTPS://example.com/Manual.PDF", "HTTPS://example.com/Manual.PDF"),
+    ],
+)
+def test_file_link_keeps_case(link, expected):
+    page = render(f"[[File:x.png|link={link}]]")
+    assert f'href="{expected}"' in page.html
+    assert f'alt="{link}"' in page.html
+    assert page.errors == []
+
+
+def test_file_alt_keeps_case():
+    page = render("[[File:x.png|Alt=Big Ben in London]]")
+    assert 'alt="Big Ben in London"' in page.html
+    assert page.errors == []
